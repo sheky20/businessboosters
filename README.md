@@ -24,7 +24,7 @@ and authorised building everything: backend, frontend, admin.
 
 ## Cards (each its own approved design — never one template)
 1. Morning motivation flyer — BUSINESS BOOSTERS / HOUSE bold centre, JOIN US
-   + businessboosters.vercel.app, small low write-up, faces clear.
+   + businessboostersacademy.vercel.app, small low write-up, faces clear.
 2. Birthday — cream, confetti, balloons, gold arch photo (approved).
 3. House membership — white, vendor picture big/main in arch, "I am not
    doing business alone.", name · business, "I am now a member of Business
@@ -48,30 +48,29 @@ download → WhatsApp group (each program its own group; House its own).
   **not** stored in this repo.
 
 ## Payments (Paystack)
-Checkout is demo/placeholder until BBA's own Paystack business exists.
+BBA has its **own separate Paystack account**
+(thebusinessboostersacademy@gmail.com) — her Elroi dashboard (v2) has no
+Add a Business option (confirmed by her screenshot + Paystack's own AI,
+15 Dec 2026). BBA is registered separately from Elroi but has no corporate
+bank account yet, so: **Starter Business** for now, payouts to Shekinah's
+personal account (her choice), upgrade to Registered when a corporate
+account opens.
 When ready: paste BBA's **public** key in Admin → Payments (real Paystack
 popup then activates automatically) and add the secret key as a Cloudflare
-Worker secret named `PAYSTACK_SECRET_KEY` (verification endpoint is built
-and waiting; it returns 501 until the secret exists). Never use a personal
-account key; never put a secret key in code, chat, or the repo.
+Worker secret named `PAYSTACK_SECRET_KEY` (never in code, chat, or repo).
+Hardening prepared 15 Dec 2026 (local, awaiting her go to deploy):
+server derives plan price from settings (browser amount ignored),
+registrations start "Pending payment", verify checks success + NGN +
+exact amount + customer email + reference not reused, and the WhatsApp
+invite only appears after verification succeeds. Checkout box no longer
+says DEMO MODE when a live key is set.
 
 ## Pending steps (need Shekinah)
-1. **Frontend deploy:** Vercel project `businessboosters` exists
-   (prj_SbnoByT6m51aY9Qwkmmr7A7vgOKl, sheky20's projects) but nothing is
-   deployed. Direct inline deployment of the 1.6 MB standalone file fails
-   with "Argument list too long" through the connector, and the Muse
-   GitHub app cannot create repositories. Shekinah: create a public GitHub
-   repo under **sheky20** (suggested name `businessboosters`), no README,
-   then Marigold pushes `index.html` + `README.md`, connects it to the
-   Vercel project and verifies the live URL.
-   WARNING: `businessboosters.vercel.app` currently serves **someone else's**
-   site (checked 15 Dec 2026) — that subdomain is taken globally, so the
-   deployed URL will differ (e.g. include the team slug) until a domain is
-   bought. The link printed on flyers/cards must be updated to the real
-   deployed URL/domain.
-2. **Paystack:** create BBA's own business profile, paste public key in
-   Admin, add secret as Cloudflare Worker secret, test a real payment.
-3. **WhatsApp links:** paste House + February program group links in Admin.
-4. **Domain:** buy later; update flyer/card link line when it changes.
-5. **Phone check:** card downloads, join flow and admin sign-in on her phone
-   (phone rendering cannot be verified from the build environment).
+1. **Paystack:** finish BBA's separate Starter signup, paste public key in
+   Admin, add secret as Cloudflare Worker secret, approve deploying the
+   payment-hardening patch, then test one real payment end to end.
+2. **WhatsApp links:** admins paste House + February program group links
+   in Admin when groups open (new group per program).
+3. **Domain:** buy later; update flyer/card link line when it changes.
+   Live now: https://businessboostersacademy.vercel.app
+4. **Phone check:** card downloads, join flow and admin sign-in on her phone.

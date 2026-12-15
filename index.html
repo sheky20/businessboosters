@@ -370,7 +370,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       <div class="demoflag">DEMO: no real money moves here. Paste BBA's own Paystack <u>public</u> key below when ready — never a secret key, and not anybody's personal account key.</div>
       <label>BBA Paystack public key</label><input id="aPayKey" placeholder="pk_test_… (placeholder)">
       <p style="margin:18px 0 0"><button class="btn" onclick="saveSettings()">Save ✓</button></p>
-      <p class="note">Paystack allows multiple businesses under one login — BBA gets its own business, its own keys and its own payouts, separate from any personal account. The secret key goes in Cloudflare as a Worker secret (PAYSTACK_SECRET_KEY) — never here, never in chat.</p>
+      <p class="note">BBA has its own separate Paystack account (thebusinessboostersacademy@gmail.com) — its own keys and payouts, separate from Elroi. Paste only BBA's public key here. The secret key goes in Cloudflare as a Worker secret (PAYSTACK_SECRET_KEY) — never here, never in chat.</p>
       <h3 style="margin:26px 0 6px">Admin accounts</h3>
       <div id="adminList" class="note"></div>
       <label>New admin username</label><input id="newAdminUser" placeholder="e.g. subadmin2">
@@ -402,8 +402,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       <div style="font-weight:900;letter-spacing:.06em">PAYSTACK CHECKOUT</div>
       <div class="amt" id="payAmt"></div>
       <div id="payFor" style="opacity:.9"></div>
-      <div class="demoflag">DEMO MODE — placeholder checkout with a test key (<span id="payKeyShown"></span>). No real payment will be taken.</div>
-      <button class="btn lime" style="width:100%" onclick="payNow()">Simulate successful payment ✓</button>
+      <div class="demoflag" id="payModeNote">DEMO MODE — placeholder checkout with a test key (<span id="payKeyShown"></span>). No real payment will be taken.</div>
+      <button class="btn lime" style="width:100%" id="payNowBtn" onclick="payNow()">Simulate successful payment ✓</button>
       <p style="margin:14px 0 0"><button class="btn ghost small" onclick="backToForm()">← Back</button></p>
     </div>
   </div>
@@ -518,6 +518,9 @@ function goPay(){
  if(!jName.value.trim()||!jPhone.value.trim()||!jEmail.value.trim()){toast("Please add your name, WhatsApp number and email so we can reach you 💚");return}
  payAmt.textContent=naira(cur.amount);payFor.textContent=cur.name+" · "+jName.value.trim();
  payKeyShown.textContent=S.settings.payKey||"pk_test_PLACEHOLDER";
+ const liveKey=(S.settings.payKey||"").startsWith("pk_")&&!S.settings.payKey.includes("PLACEHOLDER");
+ payModeNote.textContent=liveKey?"Secure checkout by Paystack — card or transfer. Your group invite appears once payment is confirmed.":"DEMO MODE — placeholder checkout. No real payment will be taken.";
+ payNowBtn.textContent=liveKey?"Pay securely with Paystack →":"Simulate successful payment ✓";
  joinStep1.style.display="none";joinStep2.style.display="";
 }
 function payNow(){
@@ -532,13 +535,26 @@ function payNow(){
 function backToForm(){joinStep2.style.display="none";joinStep1.style.display=""}
 function paySuccess(){
  const cur=plans().find(p=>p.id===selectedPlan),name=jName.value.trim();
- const reg={name,biz:jBiz.value.trim(),phone:jPhone.value.trim(),email:jEmail.value.trim(),plan:cur.name,amount:cur.amount,status:window.__payRef?"Paid ✓":"Paid ✓ (demo)"};
+ const reg={name,biz:jBiz.value.trim(),phone:jPhone.value.trim(),email:jEmail.value.trim(),plan:cur.name,planId:selectedPlan,amount:cur.amount,status:window.__payRef?"Confirming payment…":"Paid ✓ (demo)"};
  S.regs.unshift(reg);save();renderRegs();
- apiPost("/api/register",reg).then(d=>{if(d&&d.id){lastRegId=d.id;if(window.__payRef)apiPost("/api/paystack/verify",{reference:window.__payRef,registrationId:d.id})}});
  const link=selectedPlan==="program"?S.settings.programLink:S.settings.houseLink;
- successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;
- if(link){groupLinkBtn.href=link;groupLinkBtn.style.display="";groupLinkNote.textContent="Tap to enter your WhatsApp group. See you inside!";}
- else{groupLinkBtn.style.display="none";groupLinkNote.textContent="Demo note: admin hasn't added this WhatsApp group link yet — it goes in Admin → This month's program, then appears here automatically after payment.";}
+ const showGroup=()=>{if(link){groupLinkBtn.href=link;groupLinkBtn.style.display="";groupLinkNote.textContent="Tap to enter your WhatsApp group. See you inside!";}else{groupLinkBtn.style.display="none";groupLinkNote.textContent="Admin hasn't added this WhatsApp group link yet — it goes in Admin, then appears here automatically after payment.";}};
+ if(window.__payRef){
+  successMsg.textContent=`Confirming your payment for ${cur.name} (${naira(cur.amount)})… one moment, ${name.split(" ")[0]}.`;
+  groupLinkBtn.style.display="none";groupLinkNote.textContent="Please don't close this yet — your group invite appears here once Paystack confirms.";
+  apiPost("/api/register",reg).then(d=>{
+   if(d&&d.id){lastRegId=d.id;
+    apiPost("/api/paystack/verify",{reference:window.__payRef,registrationId:d.id}).then(v=>{
+     if(v&&v.ok){reg.status="Paid ✓";save();renderRegs();successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;showGroup();}
+     else{successMsg.textContent=`We received your registration, ${name.split(" ")[0]}, but payment confirmation is still pending. Keep your Paystack receipt — admin will confirm and send your group invite.`;groupLinkBtn.style.display="none";groupLinkNote.textContent="If money left your account, don't pay again. Send your receipt to admin.";}
+    });
+   }else{successMsg.textContent="We could not reach our system to confirm. Keep your Paystack receipt — admin will confirm your seat.";groupLinkNote.textContent="If money left your account, don't pay again.";}
+  });
+ }else{
+  apiPost("/api/register",reg).then(d=>{if(d&&d.id)lastRegId=d.id});
+  successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;
+  showGroup();
+ }
  joinStep2.style.display="none";
  mName.value=name;mBiz.value=jBiz.value.trim();mPhone.value=jPhone.value.trim();
  const isHouse=selectedPlan!=="program";
