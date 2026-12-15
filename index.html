@@ -370,6 +370,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       <div class="demoflag">DEMO: no real money moves here. Paste BBA's own Paystack <u>public</u> key below when ready — never a secret key, and not anybody's personal account key.</div>
       <label>BBA Paystack public key</label><input id="aPayKey" placeholder="pk_test_… (placeholder)">
       <p style="margin:18px 0 0"><button class="btn" onclick="saveSettings()">Save ✓</button></p>
+      <p class="note" style="margin-top:18px">Payments confirm automatically (Paystack webhook + a check every 15 minutes). If one ever looks stuck on “Pending payment”, run a check now:</p>
+      <p><button class="btn ghost small" onclick="runReconcile(this)">Check pending payments now 🔎</button></p>
       <p class="note">BBA has its own separate Paystack account (thebusinessboostersacademy@gmail.com) — its own keys and payouts, separate from Elroi. Paste only BBA's public key here. The secret key goes in Cloudflare as a Worker secret (PAYSTACK_SECRET_KEY) — never here, never in chat.</p>
       <h3 style="margin:26px 0 6px">Admin accounts</h3>
       <div id="adminList" class="note"></div>
@@ -523,14 +525,30 @@ function goPay(){
  payNowBtn.textContent=liveKey?"Pay securely with Paystack →":"Simulate successful payment ✓";
  joinStep1.style.display="none";joinStep2.style.display="";
 }
-function payNow(){
+let pendingReg=null; /* {id,reference,amount,planId,email} — created server-side BEFORE checkout */
+async function payNow(){
  const key=(S.settings.payKey||"").trim(),cur=plans().find(p=>p.id===selectedPlan);
- if(key.startsWith("pk_")&&!key.includes("PLACEHOLDER")){
-  const go=()=>{const h=PaystackPop.setup({key,email:jEmail.value.trim(),amount:cur.amount*100,currency:"NGN",
-   ref:"BBA-"+Date.now(),callback:r=>{window.__payRef=r.reference;paySuccess()},
-   onClose:()=>toast("Payment window closed — your seat is not booked yet.")});h.openIframe()};
-  if(window.PaystackPop)go();else{const s=document.createElement("script");s.src="https://js.paystack.co/v1/inline.js";s.onload=go;s.onerror=()=>toast("Could not load Paystack — check your connection.");document.head.appendChild(s)}
- }else paySuccess();
+ if(!(key.startsWith("pk_")&&!key.includes("PLACEHOLDER"))){paySuccess();return}
+ const email=jEmail.value.trim();
+ payNowBtn.disabled=true;payNowBtn.textContent="Preparing secure checkout…";
+ /* Reuse the same pending registration if they closed Paystack and retry,
+    so one payment can never look like two registrations. */
+ if(!pendingReg||pendingReg.planId!==selectedPlan||pendingReg.email!==email){
+  const d=await apiPost("/api/register",{name:jName.value.trim(),biz:jBiz.value.trim(),phone:jPhone.value.trim(),email,planId:selectedPlan});
+  if(!d||!d.id||!d.reference){payNowBtn.disabled=false;payNowBtn.textContent="Pay securely with Paystack →";
+   toast("Could not reach our system, so payment has NOT started and no money was taken. Check your connection and tap again.");return}
+  pendingReg={id:d.id,reference:d.reference,amount:d.amount,planId:selectedPlan,email};
+ }
+ lastRegId=pendingReg.id;payAmt.textContent=naira(pendingReg.amount);
+ payNowBtn.disabled=false;payNowBtn.textContent="Pay securely with Paystack →";
+ let paidCallback=false;
+ const go=()=>{const h=PaystackPop.setup({key,email,amount:pendingReg.amount*100,currency:"NGN",
+   ref:pendingReg.reference,
+   metadata:{registrationId:pendingReg.id,registration_id:pendingReg.id,plan_id:selectedPlan,
+    custom_fields:[{display_name:"Registration ID",variable_name:"registration_id",value:pendingReg.id}]},
+   callback:r=>{paidCallback=true;window.__payRef=r.reference||pendingReg.reference;paySuccess()},
+   onClose:()=>{if(!paidCallback)toast("Payment window closed. If money left your account, don't pay again — confirmation is automatic.")}});h.openIframe()};
+ if(window.PaystackPop)go();else{const sc=document.createElement("script");sc.src="https://js.paystack.co/v1/inline.js";sc.onload=go;sc.onerror=()=>toast("Could not load Paystack — check your connection.");document.head.appendChild(sc)}
 }
 function backToForm(){joinStep2.style.display="none";joinStep1.style.display=""}
 function paySuccess(){
@@ -540,16 +558,24 @@ function paySuccess(){
  const link=selectedPlan==="program"?S.settings.programLink:S.settings.houseLink;
  const showGroup=()=>{if(link){groupLinkBtn.href=link;groupLinkBtn.style.display="";groupLinkNote.textContent="Tap to enter your WhatsApp group. See you inside!";}else{groupLinkBtn.style.display="none";groupLinkNote.textContent="Admin hasn't added this WhatsApp group link yet — it goes in Admin, then appears here automatically after payment.";}};
  if(window.__payRef){
-  successMsg.textContent=`Confirming your payment for ${cur.name} (${naira(cur.amount)})… one moment, ${name.split(" ")[0]}.`;
-  groupLinkBtn.style.display="none";groupLinkNote.textContent="Please don't close this yet — your group invite appears here once Paystack confirms.";
-  apiPost("/api/register",reg).then(d=>{
-   if(d&&d.id){lastRegId=d.id;
-    apiPost("/api/paystack/verify",{reference:window.__payRef,registrationId:d.id}).then(v=>{
-     if(v&&v.ok){reg.status="Paid ✓";save();renderRegs();successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;showGroup();}
-     else{successMsg.textContent=`We received your registration, ${name.split(" ")[0]}, but payment confirmation is still pending. Keep your Paystack receipt — admin will confirm and send your group invite.`;groupLinkBtn.style.display="none";groupLinkNote.textContent="If money left your account, don't pay again. Send your receipt to admin.";}
-    });
-   }else{successMsg.textContent="We could not reach our system to confirm. Keep your Paystack receipt — admin will confirm your seat.";groupLinkNote.textContent="If money left your account, don't pay again.";}
-  });
+  /* Registration + reference were saved before checkout, and Paystack also
+     notifies our system directly — so confirmation is automatic even if
+     this page is closed. Here we just poll until it lands. */
+  successMsg.textContent=`Confirming your payment for ${cur.name} (${naira(pendingReg?pendingReg.amount:cur.amount)}) automatically… one moment, ${name.split(" ")[0]}. Please don't pay again.`;
+  groupLinkBtn.style.display="none";groupLinkNote.textContent="Your group invite appears here the moment Paystack confirms — usually within a minute.";
+  const startedAt=Date.now();
+  const poll=()=>{
+   apiPost("/api/paystack/verify",{reference:window.__payRef,registrationId:lastRegId}).then(v=>{
+    if(v&&v.ok){reg.status="Paid ✓";save();renderRegs();successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(pendingReg?pendingReg.amount:cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;showGroup();return}
+    if(v&&v.pending===false){ /* definite mismatch — never auto-confirms */
+     successMsg.textContent=`We received your registration, ${name.split(" ")[0]}, but the payment details don't match it exactly, so it could not confirm automatically. Please don't pay again — send your Paystack receipt to admin so they can sort it out.`;
+     groupLinkBtn.style.display="none";groupLinkNote.textContent="Keep your Paystack receipt safe.";return}
+    if(Date.now()-startedAt<150000){setTimeout(poll,5000);return}
+    successMsg.textContent=`Your payment for ${cur.name} (${naira(pendingReg?pendingReg.amount:cur.amount)}) is still confirming, ${name.split(" ")[0]} — transfers can take a few minutes to settle. Our system keeps checking automatically, day and night, so please don't pay again.`;
+    groupLinkBtn.style.display="none";groupLinkNote.textContent="Keep your Paystack receipt. Once confirmation lands, admin will see Paid ✓ automatically and your group invite follows — no need to chase anyone tonight.";
+   });
+  };
+  poll();
  }else{
   apiPost("/api/register",reg).then(d=>{if(d&&d.id)lastRegId=d.id});
   successMsg.textContent=`Payment confirmed for ${cur.name} (${naira(cur.amount)}). ${name.split(" ")[0]}, your seat is booked.`;
@@ -811,6 +837,12 @@ function saveProgram(){
  save();render();api("/api/admin/settings",{method:"PUT",body:JSON.stringify({program:S.program,houseYear:S.houseYear,house6:S.house6,settings:S.settings})}).catch(()=>{});
  toast("Published ✓ The website now shows the new program and group links.");
 }
+async function runReconcile(btn){btn.disabled=true;btn.textContent="Checking with Paystack…";
+ try{const d=await api("/api/admin/paystack/reconcile",{method:"POST",body:"{}"});
+  toast(`Checked ${d.checked} pending — ${d.matched.length} confirmed Paid ✓ automatically${d.ambiguous?`, ${d.ambiguous} need a human look (more than one possible match)`:''}.`);
+  await syncAdminState();renderRegs();
+ }catch(e){toast("Could not run the check: "+e.message)}
+ btn.disabled=false;btn.textContent="Check pending payments now 🔎"}
 function saveSettings(){S.settings.payKey=aPayKey.value.trim();save();
  api("/api/admin/settings",{method:"PUT",body:JSON.stringify({settings:S.settings})}).then(()=>toast("Saved ✓")).catch(()=>toast("Saved on this device — backend not reached."))}
 function saveMotivation(){S.motivation=aMotiv.value.trim();save();render();
