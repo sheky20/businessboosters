@@ -178,7 +178,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       </div>
     </div>
     <div class="band">
-      <span class="handle">Business Boosters House 💚<br><small style="font-weight:700">businessboosters.vercel.app</small></span>
+      <span class="handle">Business Boosters House 💚<br><small style="font-weight:700">businessboostersacademy.vercel.app</small></span>
       <button class="join" onclick="openJoin('house-year')">JOIN US →</button>
     </div>
   </div>
@@ -616,7 +616,7 @@ function showJoinCard(name,biz,photo){
    x.fillStyle=GREY;x.font="500 32px "+SANS;x.fillText("I am now a member of Business Boosters Academy.",80,1178);
    x.strokeStyle=LINE;x.lineWidth=2;x.beginPath();x.moveTo(80,1218);x.lineTo(1000,1218);x.stroke();
    x.fillStyle=GREEN;x.font="700 30px "+SANS;x.fillText("Join us",80,1276);
-   x.textAlign="right";x.font="500 28px "+SANS;x.fillText("businessboosters.vercel.app",1000,1276);
+   x.textAlign="right";x.font="500 28px "+SANS;x.fillText("businessboostersacademy.vercel.app",1000,1276);
   }else{
    cardHeader(x,"MONTHLY PROGRAMME");
    const prog=S.program.title.replace(/^February program — announcing soon$/,"February Push");
@@ -634,7 +634,7 @@ function showJoinCard(name,biz,photo){
    for(const[cx,rows]of cols){let y=1172;for(const[k,v]of rows){
     x.fillStyle=GREEN;x.font="600 22px "+SANS;trackedText(x,k,cx,y,4);
     x.fillStyle=INK;x.font="500 32px "+SANS;x.fillText(v||"—",cx,y+42);y+=80}}
-   x.textAlign="right";x.fillStyle=GREEN;x.font="500 26px "+SANS;x.fillText("businessboosters.vercel.app",1000,1330);
+   x.textAlign="right";x.fillStyle=GREEN;x.font="500 26px "+SANS;x.fillText("businessboostersacademy.vercel.app",1000,1330);
   }
   joinCardDataUrl=c.toDataURL("image/png");joinCardImg.src=joinCardDataUrl;
   joinStep4.style.display="none";joinStep5.style.display="";
@@ -691,7 +691,7 @@ function downloadMotivation(){
   wrapText(ctx,todayMotivation(),540,py+ph-132,880,60);
   ctx.restore();
   ctx.fillStyle="#12351f";ctx.textAlign="left";ctx.font="900 38px system-ui,sans-serif";
-  ctx.fillText("Business Boosters House 💚",52,1222);ctx.font="700 30px system-ui,sans-serif";ctx.fillText("businessboosters.vercel.app",52,1268);
+  ctx.fillText("Business Boosters House 💚",52,1222);ctx.font="700 30px system-ui,sans-serif";ctx.fillText("businessboostersacademy.vercel.app",52,1268);
   ctx.fillStyle="#074d2a";roundRect(ctx,700,1188,300,86,18);ctx.fill();
   ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="900 38px system-ui,sans-serif";ctx.fillText("JOIN US →",850,1243);
   const a=document.createElement("a");a.download="bba-morning-motivation.png";a.href=c.toDataURL("image/png");a.click();
