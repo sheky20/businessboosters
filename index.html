@@ -398,6 +398,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
     <label for="jPhone">WhatsApp number</label><input id="jPhone" placeholder="0803 000 0000" autocomplete="tel">
     <label for="jEmail">Email</label><input id="jEmail" type="email" placeholder="you@example.com" autocomplete="email">
     <p style="margin:22px 0 0"><button class="btn" style="width:100%" id="payBtn" onclick="goPay()">Continue to payment →</button></p>
+    <p class="small" style="text-align:center;margin-top:8px">Price shown + Paystack transaction fee added at payment.</p>
   </div>
   <div id="joinStep2" style="display:none">
     <div class="paybox">
@@ -521,7 +522,7 @@ function goPay(){
  payAmt.textContent=naira(cur.amount);payFor.textContent=cur.name+" · "+jName.value.trim();
  payKeyShown.textContent=S.settings.payKey||"pk_test_PLACEHOLDER";
  const liveKey=(S.settings.payKey||"").startsWith("pk_")&&!S.settings.payKey.includes("PLACEHOLDER");
- payModeNote.textContent=liveKey?"Secure checkout by Paystack — card or transfer. Your group invite appears once payment is confirmed.":"DEMO MODE — placeholder checkout. No real payment will be taken.";
+ payModeNote.textContent=liveKey?"Secure checkout by Paystack — card or transfer. The price shown is for your seat; Paystack adds its transaction fee at payment, so the total you pay will be slightly higher. Your group invite appears once payment is confirmed automatically.":"DEMO MODE — placeholder checkout. No real payment will be taken.";
  payNowBtn.textContent=liveKey?"Pay securely with Paystack →":"Simulate successful payment ✓";
  joinStep1.style.display="none";joinStep2.style.display="";
 }
